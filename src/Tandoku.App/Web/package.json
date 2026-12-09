@@ -1,0 +1,14 @@
+{
+  "name": "tandoku-film-browser",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/app.jsx --bundle --minify --outfile=../Resources/Raw/wwwroot/app.js"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
