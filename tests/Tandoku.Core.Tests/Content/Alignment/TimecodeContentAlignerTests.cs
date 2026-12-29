@@ -63,6 +63,83 @@ public class TimecodeContentAlignerTests
         refText.Should().Contain("second");
     }
 
+    [Test]
+    public async Task InputBlocksAfterAllRefBlocks_PreservedInOrderWithoutRescanError()
+    {
+        var aligner = new TimecodeContentAligner("subs");
+        var input = AsAsync(
+            BlockWithTimecodes("first", 2000, 3000),
+            BlockWithTimecodes("second", 3000, 4000),
+            BlockWithTimecodes("third", 4000, 5000));
+        var refs = AsAsync(BlockWithTimecodes("earlyRef", 100, 800));
+
+        var aligned = await aligner.AlignAsync(input, refs).ToList();
+
+        aligned.Should().HaveCount(4);
+        aligned[0].SingleChunk().References["subs"].Text.Should().Be("earlyRef");
+        aligned[1].SingleChunk().Text.Should().Be("first");
+        aligned[1].References.Should().BeEmpty();
+        aligned[2].SingleChunk().Text.Should().Be("second");
+        aligned[2].References.Should().BeEmpty();
+        aligned[3].SingleChunk().Text.Should().Be("third");
+        aligned[3].References.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task RefBlocksAfterAllInputBlocks_EmittedAsStandaloneInOrder()
+    {
+        var aligner = new TimecodeContentAligner("subs");
+        var input = AsAsync(BlockWithTimecodes("earlyPrimary", 100, 800));
+        var refs = AsAsync(
+            BlockWithTimecodes("ref1", 2000, 3000),
+            BlockWithTimecodes("ref2", 3000, 4000),
+            BlockWithTimecodes("ref3", 4000, 5000));
+
+        var aligned = await aligner.AlignAsync(input, refs).ToList();
+
+        aligned.Should().HaveCount(4);
+        aligned[0].SingleChunk().Text.Should().Be("earlyPrimary");
+        aligned[0].References.Should().BeEmpty();
+        aligned[1].SingleChunk().References["subs"].Text.Should().Be("ref1");
+        aligned[2].SingleChunk().References["subs"].Text.Should().Be("ref2");
+        aligned[3].SingleChunk().References["subs"].Text.Should().Be("ref3");
+    }
+
+    [Test]
+    public async Task EmptyOrUntimedRefBlocks_WithMultipleTimedInputBlocks_PreservesAllBlocks()
+    {
+        var aligner = new TimecodeContentAligner("subs");
+        var input = AsAsync(
+            BlockWithTimecodes("first", 1000, 2000),
+            BlockWithTimecodes("second", 2000, 3000));
+        var refs = AsAsync(BlockText("untimedRef", null));
+
+        var aligned = await aligner.AlignAsync(input, refs).ToList();
+
+        aligned.Should().HaveCount(3);
+        aligned[0].SingleChunk().References["subs"].Text.Should().Be("untimedRef");
+        aligned[1].SingleChunk().Text.Should().Be("first");
+        aligned[2].SingleChunk().Text.Should().Be("second");
+    }
+
+    [Test]
+    public async Task InputBlockBeforeAllRefBlocks_DoesNotSkipAlignmentForLaterInputBlocks()
+    {
+        var aligner = new TimecodeContentAligner("subs");
+        var input = AsAsync(
+            BlockWithTimecodes("intro", 0, 500),
+            BlockWithTimecodes("dialogue", 2000, 3000));
+        var refs = AsAsync(BlockWithTimecodes("dialogueSub", 2100, 2900));
+
+        var aligned = await aligner.AlignAsync(input, refs).ToList();
+
+        aligned.Should().HaveCount(2);
+        aligned[0].SingleChunk().Text.Should().Be("intro");
+        aligned[0].References.Should().BeEmpty();
+        aligned[1].SingleChunk().Text.Should().Be("dialogue");
+        aligned[1].SingleChunk().References["subs"].Text.Should().Be("dialogueSub");
+    }
+
     private static ContentBlock BlockText(string text, BlockSource? source) =>
         new()
         {
