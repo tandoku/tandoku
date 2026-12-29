@@ -184,6 +184,8 @@ public sealed class TimecodeContentAligner(string refName) : IContentAligner
         int startIndex,
         Func<T, ContentBlock?> getSearchBlock)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+
         if (block.Source?.Timecodes is null)
             return (-1, startIndex);
 
@@ -198,10 +200,6 @@ public sealed class TimecodeContentAligner(string refName) : IContentAligner
 
         for (int i = startIndex; i < searchList.Count; i++)
         {
-            // TODO #6 - fix this properly (how to handle case that startIndex = -1)
-            if (i < 0)
-                continue;
-
             var searchBlock = getSearchBlock(searchList[i]);
             if (searchBlock?.Source?.Timecodes is null)
                 continue;
@@ -216,8 +214,13 @@ public sealed class TimecodeContentAligner(string refName) : IContentAligner
 
             if (nextSearchIndex < 0 && searchEnd >= sourceStart)
                 nextSearchIndex = i;
-            else if (searchStart >= sourceEnd)
+
+            if (searchStart >= sourceEnd)
+            {
+                if (nextSearchIndex < 0)
+                    nextSearchIndex = i;
                 break;
+            }
 
             if (overlapPct > OverlapThreshold && overlapPct > mostOverlapPct)
             {
@@ -225,6 +228,10 @@ public sealed class TimecodeContentAligner(string refName) : IContentAligner
                 mostOverlapPct = overlapPct;
             }
         }
+
+        if (nextSearchIndex < 0)
+            nextSearchIndex = searchList.Count;
+
         return (resultIndex, nextSearchIndex);
     }
 
